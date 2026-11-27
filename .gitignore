@@ -23,3 +23,8 @@ __pycache__/
 # Python scripts/image output
 venv/
 results/
+build/
+.vscode
+*.o
+*.exe
+

@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.21)
+
+project(Projet_GPU_AMD LANGUAGES CXX HIP)
+
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+
+set_source_files_properties(src/copy2d/copy2d.cpp PROPERTIES LANGUAGE HIP)
+
+add_executable(Copy2d.exe 
+    src/copy2d/copy2d.cpp 
+    src/copy2d/main-copy2d.cpp 
+)
+target_include_directories(Copy2d.exe PRIVATE include)
+
+
+set_source_files_properties(src/convolution2d/convolution2d.cpp PROPERTIES LANGUAGE HIP)
+
+add_executable(Conv2d.exe
+    src/convolution2d/main-convolution2d.cpp
+    src/convolution2d/convolution2d.cpp
+)
+target_include_directories(Conv2d.exe PRIVATE include)
