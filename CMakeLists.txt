@@ -21,3 +21,11 @@ add_executable(Conv2d.exe
     src/convolution2d/convolution2d.cpp
 )
 target_include_directories(Conv2d.exe PRIVATE include)
+
+set_source_files_properties(src/SpMV/SpMV.cpp PROPERTIES LANGUAGE HIP)
+
+add_executable(SpMV.exe
+    src/SpMV/main-SpMV.cpp
+    src/SpMV/SpMV.cpp
+)
+target_include_directories(SpMV.exe PRIVATE include)
