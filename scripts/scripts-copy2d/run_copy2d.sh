@@ -7,7 +7,7 @@ source "$(dirname "$0")/common.sh"
 check_env
 
 VARIANT="${VARIANT:-hip_v1}"
-BIN="${BIN:-.build/Copy2d.exe}"
+BIN="${BIN:-build/Copy2d.exe}"
 SIZES="${SIZES:-1024}"
 
 
