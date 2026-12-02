@@ -1,5 +1,8 @@
 #include "SpMV.h"
 #include "hip/hip_runtime.h"
+#include <iostream>
+#include <cstdlib>
+#include <ctime>
 
 
 void spmv_csr_cpu(const CSRMatrix& A, const std::vector<float>& x, std::vector<float>& y){
@@ -15,3 +18,12 @@ void spmv_csr_cpu(const CSRMatrix& A, const std::vector<float>& x, std::vector<f
         y[i] = sum;
     }
 }
+
+#define HIP_CHECK(call) hip_check(call, __FILE__, __LINE__)
+static inline void hip_check(hipError_t call, const char *file, int line){
+    if (call != hipSuccess){
+        std::cerr << "HIP Error (" << hipGetErrorString(call) << ") in " << file << ", at" << line << "\n";
+        exit(EXIT_FAILURE);
+    }
+}    
+      

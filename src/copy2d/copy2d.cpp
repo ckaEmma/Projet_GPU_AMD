@@ -17,7 +17,7 @@ void copy2d_cpu(float* src_matrix, float* dst_matrix, size_t M, size_t N){
 #define HIP_CHECK(call) hip_check(call, __FILE__, __LINE__)
 static inline void hip_check(hipError_t call, const char *file, int line){
     if (call != hipSuccess){
-        std::cerr << "HIP Error (" << hipGetErrorString(call) << ") in " << file << ", at" << line << "\n";
+        std::cerr << "HIP Error (" << hipGetErrorString(call) << ") in " << file << ", at " << line << "\n";
         exit(EXIT_FAILURE);
     }
 }    

@@ -2,7 +2,6 @@
 #include <iostream>
 #include <string>
 #include <cmath>
-#include <time.h>
 #include "copy2d.h"
 
 int main(int argc, char* argv[]){
@@ -23,14 +22,12 @@ int main(int argc, char* argv[]){
 
     std::vector<float> src_matrix(size);
     std::vector<float> dst_matrix(size);
-    std::vector<float> dst_gpu(size);
+    std::vector<float> dst_gpu(size, -1.0f);
 
-    srand(time(NULL));
 
-    for(size_t i = 0; i < M; i++){
-        for(size_t j = 0; j < N; j++){
-            src_matrix[i * N + j] = (float)rand() / RAND_MAX;
-        }
+    for(size_t i = 0; i < size; i++){
+       src_matrix[i] = static_cast<float>(i % 999983);
+    
     }
 
     copy2d_cpu(src_matrix.data(), dst_matrix.data(), M, N); 
@@ -38,17 +35,15 @@ int main(int argc, char* argv[]){
 
     copy2d_hip(src_matrix.data(), dst_gpu.data(), M, N);
 
-    bool valid = true;
-        for(size_t k = 0; k < size; k++){
-            if(std::abs(dst_matrix[k] - dst_gpu[k]) > 1e-5f){
-                std::cerr << "Error to index " << k << " : CPU = " << dst_matrix[k] << "vs GPU = " << dst_gpu[k] << "\n";
-                valid = false;
-                return 1;
-            }
+    for(size_t k = 0; k < size; k++){
+        if(dst_matrix[k] != dst_gpu[k]) {
+            std::cerr << "Error to index " << k << " : CPU = " << dst_matrix[k] << " vs GPU = " << dst_gpu[k] << "\n";
+            return 1;
         }
-        if (valid){
-            std::cout << " GPU Copy done!\n";
-        }
+    }
+        
+    std::cout << " GPU Copy done!\n";
+        
         
        
 
