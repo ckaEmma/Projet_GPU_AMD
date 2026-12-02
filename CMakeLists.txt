@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
 
+set(CMAKE_HIP_ARCHITECTURES gfx90a)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
 project(Projet_GPU_AMD LANGUAGES CXX HIP)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)

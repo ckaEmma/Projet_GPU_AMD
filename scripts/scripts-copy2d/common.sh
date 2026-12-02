@@ -6,7 +6,7 @@ export PATH="$PATH:/opt/rocm/bin"
 export HIP_VISIBLE_DEVICES="${HIP_VISIBLE_DEVICES:-0}"
 
 OUT_ROOT="${OUT_ROOT:-results}"
-REPEAT="${REPEAT:-5}"
+REPEAT="${REPEAT:-1}"
 PEAK_BW_GBS="${PEAK_BW_GBS:-0}"
 PEAK_GFLOPS="${PEAK_GFLOPS:-0}"
 
@@ -23,7 +23,6 @@ log() { echo "[$(date +%H:%M:%S)] $*" >&2; } #Pour suivre l'avancement du job en
 
 check_env() {
     command -v rocprofv3 >/dev/null || { echo "rocprofv3 introuvable" >&2; exit 1; }
-    command -v rocpd >/dev/null || { echo "rocpd introuvable" >&2; exit 1; }
 }
 
 save_context() {
@@ -39,18 +38,11 @@ save_context() {
     rocprofv3 --list-avail > "$dir/counters_available.txt" 2>&1 || true
 }
 
-convert_db() {
-    #local dir="$1" convert_db
-    while IFS= read -r db; do
-        (cd "$(dirname "$db")" && rocpd convert -i "$db" --output-format csv) >&2
-    done < <(find "$dir" -name '*_results.db')
-}
-
 #Chonométrage de l'exécution du binaire sans profileur
 run_baseline() {
     local dir="$1"; shift 2
     mkdir -p "$dir"
-    rm -f "$dir/wall_us.txt"
+    rm -f "$dir/wall_ns.txt"
     for _ in $(seq 1 "$REPEAT"); do
         local t0 t1
         t0=$(date +%s%N)
@@ -68,9 +60,8 @@ run_trace() {
         mkdir -p "$rdir"
         rocprofv3 --kernel-trace --memory-copy-trace --hip-runtime-trace \
             -S --summary-output-file summary \
-            --output-format rocpd -d "$rdir" -o trace -- "$@" > /dev/null
+            --output-format csv rocpd -d "$rdir" -o trace -- "$@" > /dev/null
     done
-    convert_db "$dir"
 }
 
 run_counters() {
@@ -82,10 +73,9 @@ run_counters() {
         mkdir -p "$gdir"
         echo "$g" > "$gdir/group.txt"
         # shellcheck disable=SC2086
-        rocprofv3 --pmc $g --output-format rocpd -d "$gdir" -o pmc -- "$@" > /dev/null \
+        rocprofv3 --pmc $g --output-format csv rocpd -d "$gdir" -o pmc -- "$@" > /dev/null \
             || log "groupe '$g' refusé (compteur absent ou trop de compteurs)"
     done
-    convert_db "$dir"
 }
 
 profile_case() {
