@@ -1,18 +1,4 @@
-#include<hip/hip_runtime.h>
-#include<iostream>
-#include<cmath>
-#include<vector>
-
-#define HIP_CHECK(call)\
-do{\
-    hipError_t err = call;\
-    if(err != hipSuccess)\
-    {\
-        std::cerr << " Erreur HIP ( "<< hipGetErrorString(err) << " ) ligne "<< __LINE__<< std::endl;\
-        exit(EXIT_FAILURE);\
-    }\
-}while(0)
-
+#include "divergenceWavefron.h"
 
 __global__ void polyDivergentKernel(const float* in, float* out, int N)
 {
@@ -40,14 +26,10 @@ __global__ void polyDivergentKernel(const float* in, float* out, int N)
     }
 }
 
-
 bool verifyCPU(const std::vector<float>& in, const std::vector<float>& gpu_out, int N)
 {
     for(int i = 0; i < N; ++i)
-    {
-
-
-    
+    {    
         float x = in[i];
     
         if(i % 2 == 0)
@@ -55,8 +37,7 @@ bool verifyCPU(const std::vector<float>& in, const std::vector<float>& gpu_out, 
             for(int k = 0; k < 32; ++k)
             {
                 x = x * 1.001f + 0.5f;
-            }
-    
+            }    
         }
         else
         {
@@ -74,13 +55,10 @@ bool verifyCPU(const std::vector<float>& in, const std::vector<float>& gpu_out, 
         }
 
     }    
-        return true;
-
-    
-
+        return true; 
 }
 
-int main()
+int main(int argc, char** argv)
 {
     const int N = 262144;// soit 2^18 éléments
 
@@ -105,7 +83,11 @@ int main()
     int threadsPerBlock = 256;
     int blocksPerGrid = (N + threadsPerBlock -1) / threadsPerBlock;
 
-    hipLaunchKernelGGL(polyDivergentKernel, dim3(blocksPerGrid), dim3(threadsPerBlock), 0, 0, d_in, d_out, N);
+    float avg_us = measureKernelUs(nRuns, [&]() {
+        hipLaunchKernelGGL(polyDivergentKernel, dim3(blocksPerGrid), dim3(threadsPerBlock), 0, 0, d_in, d_out, N);
+    });
+    HIP_CHECK(hipGetLastError());
+    std::cout << "Temps moyen kernel GPU (" << nRuns << " runs) : " << avg_us << " us" << std::endl;
 
     HIP_CHECK(hipGetLastError());
     HIP_CHECK(hipDeviceSynchronize());
