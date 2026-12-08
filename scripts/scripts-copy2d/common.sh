@@ -6,7 +6,7 @@ export PATH="$PATH:/opt/rocm/bin"
 export HIP_VISIBLE_DEVICES="${HIP_VISIBLE_DEVICES:-0}"
 
 OUT_ROOT="${OUT_ROOT:-results}"
-REPEAT="${REPEAT:-1}"
+REPEAT="${REPEAT:-5}"
 PEAK_BW_GBS="${PEAK_BW_GBS:-0}"
 PEAK_GFLOPS="${PEAK_GFLOPS:-0}"
 

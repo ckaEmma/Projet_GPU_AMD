@@ -7,14 +7,21 @@
 int main(int argc, char* argv[]){
     size_t M = 0;
     size_t N = 0;
+    std::string variant = "hip_v1_baseline";
 
     if (argc > 1) {
         M = std::stoull(argv[1]);
         N = (argc > 2) ? std::stoull(argv[2]) : M ;
     }
 
+    if (argc > 3) {
+        variant = argv[3];
+    }
+
     if(M == 0 || N == 0){
-        std::cerr <<"Error : M and N must be positive. \n";
+        std::cerr << "Usage: " << "M N Variant \n"
+                  << "Variants: hip_v1_baseline | hip_v2_uncoalesced | hip_v3_vec4 \n"
+                  <<"Notice : M and N must be positive. \n";
         return 1;
     }
 
@@ -33,7 +40,18 @@ int main(int argc, char* argv[]){
     copy2d_cpu(src_matrix.data(), dst_matrix.data(), M, N); 
     std::cout << " CPU Copy done!\n";
 
-    copy2d_hip(src_matrix.data(), dst_gpu.data(), M, N);
+
+    if (variant == "hip_v1_baseline") {
+        copy2d_hip_v1_baseline(src_matrix.data(), dst_gpu.data(), M, N);
+    } else if (variant == "hip_v2_uncoalesced") {
+        copy2d_hip_v2_uncoalesced(src_matrix.data(), dst_gpu.data(), M, N);
+    } 
+    else if(variant == "hip_v3_vec4") {
+        copy2d_hip_v3_vec4(src_matrix.data(), dst_gpu.data(), M, N);
+    } else {
+        std::cerr << "Error: Unknown variant " << variant << "\n";
+        return 1;
+    }
 
     for(size_t k = 0; k < size; k++){
         if(dst_matrix[k] != dst_gpu[k]) {
@@ -42,7 +60,7 @@ int main(int argc, char* argv[]){
         }
     }
         
-    std::cout << " GPU Copy done!\n";
+    std::cout << " GPU Copy [" << variant << "] done !\n";
         
         
        

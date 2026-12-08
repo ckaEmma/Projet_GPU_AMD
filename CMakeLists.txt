@@ -11,13 +11,13 @@ project(Projet_GPU_AMD LANGUAGES CXX HIP)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 
-set_source_files_properties(src/copy2d/copy2d.cpp PROPERTIES LANGUAGE HIP)
+set_source_files_properties(src/copy2d/copy2d_hip.cpp PROPERTIES LANGUAGE HIP)
 
-add_executable(Copy2d.exe 
-    src/copy2d/copy2d.cpp 
+add_executable(Copy2d_hip.exe 
+    src/copy2d/copy2d_hip.cpp 
     src/copy2d/main-copy2d.cpp 
 )
-target_include_directories(Copy2d.exe PRIVATE include)
+target_include_directories(Copy2d_hip.exe PRIVATE include)
 
 
 set_source_files_properties(src/convolution2d/convolution2d.cpp PROPERTIES LANGUAGE HIP)
