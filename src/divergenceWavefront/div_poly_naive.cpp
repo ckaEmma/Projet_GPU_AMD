@@ -64,6 +64,8 @@ int main(int argc, char** argv)
 
     const size_t bytes = N * sizeof(float);
 
+    int nRuns = (argc > 1) ? std::atoi(argv[1]) : 1;
+
     //Allocation de mémoire et initialisation sur CPU
     std::vector<float> h_in(N, 1.0f);
     std::vector<float> h_out(N, 0.0f);
