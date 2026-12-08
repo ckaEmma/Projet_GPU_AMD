@@ -15,7 +15,7 @@ Le protocole suit cinq étapes :
 1. **Modèle théorique (*a priori*) :** Conception d'une version naïve à cause connue et calcul des métriques attendues (branches divergentes, efficience SIMT) avant toute exécution.
 2. **Exécution et vérification numérique :** Contrôle de l'exactitude des résultats GPU par rapport à une référence séquentielle CPU (`PASS`) avant la collecte des compteurs.
 3. **Profiling et analyse des écarts (*a posteriori*) :** Confrontation des mesures du profiler aux prédictions théoriques, complétée par une inspection du binaire généré (`hipcc` / LLVM) pour isoler l'effet des optimisations du compilateur.
-4. **Conception de variantes ciblées :** Adaptation des noyaux de test lorsque le compilateur neutralise la pathologie initiale (ex. : passage vers une divergence asymétrique non fusionnable).
+4. **Conception de variantes ciblées :** Adaptation des noyaux de test lorsque le compilateur élimine le bottleneck initial (ex. : passage vers une divergence asymétrique).
 5. **Comparaison et validation :** Mesure finale des compteurs et des temps d'exécution pour quantifier l'impact réel sur le matériel.
 
 ---
@@ -36,16 +36,28 @@ Dans le cas d'un embranchement où les deux sous-ensembles ont une même charge 
 
 ---
 
-## 3. Prédictions Quantitatives par Mini-App ($N = 262\,144$, Bloc $= 256$)
+## 3. Formulation du Problème et Prédictions Quantitatives ($N = 262\,144$, Bloc $= 256$)
 
 La grille mobilise $G = \frac{262\,144}{256} = 1\,024$ blocs, soit $N_{\text{waves}} = \frac{262\,144}{64} = 4\,096$ *wavefronts*.
 
-### Mini-App 1 : Transformation Polynomiale Affine (`div_poly_naive` — Version dégradée)
-* **Mécanisme injecté :** Branchement `if (idx % 2 == 0)` sur une boucle de $K = 32$ opérations `FMA`. Chaque *wavefront* se scinde théoriquement en $32$ threads pairs et $32$ impairs.
+### Spécification du problème algorithmique
+L'objectif est de traiter un tableau d'entrée `in` de taille $N = 262\,144$ et de stocker les résultats dans un tableau `out` de même taille, en appliquant :
+* **Une première opération $A$** (boucle de $32$ itérations) sur exactement **$N / 2$ éléments** ;
+* **Une seconde opération $B$** (boucle de $32$ itérations) sur les **$N / 2$ éléments restants**.
 
-| Mini-App | Variante | *Wavefronts* divergents prédits | Branches divergentes | Efficience SIMT ($\eta_{\text{SIMT}}$) |
+### Choix de conception : provoquer la divergence puis la corriger
+Pour répartir ces deux moitiés de travail sur la grille GPU tout en conservant des accès mémoire contigus (`in[idx]` $\to$ `out[idx]`), deux stratégies s'opposent :
+1. **Approche naïve (partitionnement par parité de *lane*) :**  
+   Chaque thread teste la parité de son indice global (`if (idx % 2 == 0)`) pour choisir entre l'opération $A$ et l'opération $B$. Bien que cette répartition assure exactement $N / 2$ opérations de chaque type, elle entrelace les deux chemins d'exécution à l'intérieur de chaque *wavefront* de $64$ *lanes* ($32$ *lanes* paires et $32$ *lanes* impaires), provoquant une divergence systématique et une sérialisation des calculs ($\eta_{\text{SIMT}} = 50$ %).
+2. **Approche optimisée (partitionnement contigu par blocs de *wavefronts*) :**  
+   On attribue la première moitié de la grille (`idx < N / 2`, soit $2\,048$ *wavefronts*) exclusivement à l'opération $A$ et la seconde moitié (`idx >= N / 2`, soit $2\,048$ *wavefronts*) exclusivement à l'opération $B$. Comme la frontière $N / 2 = 131\,072$ est un multiple de $W = 64$, toutes les *lanes* d'un même *wavefront* exécutent la même branche ($\eta_{\text{SIMT}} = 100$ %) tout en préservant des accès mémoire coalescés (*stride-1*).
+
+Dans un premier temps, nous implémentons volontairement la **première approche (naïve)** afin de provoquer ce *bottleneck* de divergence et d'évaluer la réaction des profilers face à ce défaut contrôlé.
+
+| Variante | Mécanisme de répartition | *Wavefronts* divergents prédits | Branches divergentes | Efficience SIMT ($\eta_{\text{SIMT}}$) |
 | :--- | :--- | :---: | :---: | :---: |
-| **1. `div_poly_naive`** | Dégradée (`if/else`) | $4\,096 / 4\,096$ (100 %) | $4\,096$ | (50 %) |
+| **1. Naïve (`div_poly_naive`)** | Parité de *lane* (`idx % 2 == 0`) | $4\,096 / 4\,096$ (100 %) | $4\,096$ | 50 % |
+| **2. Optimisée** | Partitionnement contigu (`idx < N / 2`) | $0 / 4\,096$ (0 %) | $0$ | 100 % |
 
 ---
 
@@ -54,4 +66,5 @@ La grille mobilise $G = \frac{262\,144}{256} = 1\,024$ blocs, soit $N_{\text{wav
 * **[Phase 1 — Théorie] :** Formalisation du protocole d'audit des profilers, modélisation physique de la divergence Wave64 et calcul des prédictions quantitatives. *(Terminé)*
 * **[Phase 2 — Implémentation Mini-App 1] :** Écriture de `div_poly_naive.cpp` et factorisation de l'en-tête `include/divergenceWavefront.h` (validation numérique CPU `PASS` et chronométrage `hipEvent_t`). *(Terminé)*
 * **[Phase 3 — Profiling Cluster & Analyse ISA] :** Exécution sur MI210 (`gfx90a`) sous `rocprofv3` et `RATELProf` (`pre-release`), mise en évidence de l'*if-conversion* LLVM (`-O1` vs `-O3`) et rédaction du bilan dans le fichier de résultats dédié. *(Terminé)*
-* **[Phase 4 — Mini-App 2 (`div_asym_naive`)] :** Conception d'une variante à divergence asymétrique non fusionnable par prédication vectorielle (`sinf` vs `sqrtf`). *(À venir)*
+* **[Phase 4 — Mini-App 2 (`div_asym_naive`) & Profiling] :** Implémentation de la variante asymétrique (`sinf` vs `sqrtf`), exécution sur MI210 (`46,03 µs`, `132` branches/wave) et rédaction des résultats dans `reports/`. *(En cours)*
+* **[Phase 5 — Version optimisée (`div_asym_opt`) & Re-profiling] :** Implémentation du partitionnement contigu (`idx < N / 2`) et validation des gains sur MI210. *(À venir)*
