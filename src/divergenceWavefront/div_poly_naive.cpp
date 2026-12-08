@@ -1,4 +1,4 @@
-#include "divergenceWavefron.h"
+#include "divergenceWavefront.h"
 
 __global__ void polyDivergentKernel(const float* in, float* out, int N)
 {
