@@ -4,16 +4,6 @@
 #include <cstddef>
 #include "copy2d.h"
 
-void copy2d_cpu(float* src_matrix, float* dst_matrix, size_t M, size_t N){
-    for(size_t i = 0; i < M; i++){
-        for(size_t j = 0; j < N; j++){
-            size_t index = i * N + j;
-            dst_matrix[index] = src_matrix[index];
-        }
-    }
-
-}
-
 #define HIP_CHECK(call) hip_check(call, __FILE__, __LINE__)
 static inline void hip_check(hipError_t call, const char *file, int line){
     if (call != hipSuccess){

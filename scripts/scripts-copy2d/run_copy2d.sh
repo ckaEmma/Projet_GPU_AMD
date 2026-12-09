@@ -7,7 +7,7 @@ source "$(dirname "$0")/common.sh"
 check_env
 
 VARIANTS="${VARIANTS:-hip_v1_baseline hip_v2_uncoalesced hip_v3_vec4}"
-BIN="${BIN:-build/Copy2d.exe}"
+BIN="${BIN:-build/Copy2d_hip.exe}"
 SIZES="${SIZES:-1024 4096 8192 16384}"
 
 for variant in $VARIANTS; do
