@@ -11,12 +11,13 @@ Le projet dont nous avons la charge s'intitule *Programmation GPU AMD, benchmark
 Pour mener ces expérimentations, le cluster **Vesta** a été mis à notre disposition avec une allocation de $10\,000$ heures de calcul (à raison de $5\,000\text{ h}$ par semestre). Les exécutions sont réalisées sur des nœuds équipés de GPU **AMD Instinct MI210** (architecture CDNA 2, `gfx90a`) sous l'environnement logiciel **ROCm 7.2.3** (compilateur `hipcc` et outils de profilage associés).
 
 ### Démarche méthodologique
-La méthodologie retenue consiste à concevoir des mini-applications synthétiques ciblant des goulots d'étranglement matériels identifiés, à formuler des prédictions théoriques *a priori*, puis à confronter ces prédictions aux mesures matérielles et au code assembleur généré :
+La méthodologie commune du groupe consiste à concevoir des mini-applications synthétiques ciblant des goulots d'étranglement matériels identifiés, à formuler des prédictions théoriques *a priori*, puis à confronter ces prédictions aux mesures matérielles et au code généré :
 
-1. **Modélisation et version naïve :** Formaliser un modèle théorique *a priori* et implémenter une version naïve reproduisant le goulot ciblé, en vérifiant l'exactitude numérique des résultats par rapport à une référence CPU.
-2. **Profiling et analyse des écarts (*a posteriori*) :** Confronter les relevés des profilers aux prédictions théoriques, en complétant l'analyse par une inspection du binaire généré (`hipcc` / LLVM) pour isoler l'effet des optimisations du compilateur.
-3. **Adaptation et correction architecturale :** Concevoir des variantes ciblées lorsque le compilateur masque le goulot initial (par exemple via la prédication vectorielle), puis implémenter une version optimisée corrigeant le défaut sans modifier la spécification du calcul.
-4. **Comparaison et validation :** Mesurer les compteurs matériels et les temps d'exécution afin de quantifier les gains obtenus sur le silicium.
+1. **Modélisation et implémentation naïve :** Formaliser un modèle théorique *a priori* et implémenter une version naïve reproduisant le goulot ciblé, en vérifiant systématiquement l'exactitude numérique des résultats par rapport à une référence CPU.
+2. **Profiling et analyse des écarts (*a posteriori*) :** Confronter les relevés des profilers aux prédictions théoriques et examiner le code machine généré afin de distinguer le comportement matériel des optimisations du compilateur.
+3. **Correction architecturale :** Concevoir une variante optimisée corrigeant le goulot identifié sans modifier le résultat mathématique attendu.
+4. **Validation des gains :** Re-profiler la version optimisée afin de quantifier sur le matériel l'impact réel de la correction apportée.
+
 
 
 
