@@ -19,7 +19,7 @@ __global__ void asymConvergentKernel(const float* in, float* out, int N)
         {
             for (int k = 0; k < 32; ++k)
             {
-                x = sqrtf(x * 0.999f + 0.5f);
+                x = sqrtf(fabsf(x) * 0.999f + 0.5f);
             }
         }
 
@@ -44,7 +44,7 @@ bool verifyCPU(const std::vector<float>& in, const std::vector<float>& gpu_out, 
         {
             for (int k = 0; k < 32; ++k)
             {
-                x = std::sqrt(x * 0.999f + 0.5f);
+                x = std::sqrt(std::fabs(x) * 0.999f + 0.5f);
             }
         }
 
