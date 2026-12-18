@@ -31,11 +31,11 @@ target_include_directories(Conv2d.exe PRIVATE include)
 
 set_source_files_properties(src/SpMV/SpMV.cpp PROPERTIES LANGUAGE HIP)
 
-add_executable(SpMV.exe
-    src/SpMV/main-SpMV.cpp
-    src/SpMV/SpMV.cpp
-)
-target_include_directories(SpMV.exe PRIVATE include)
+#add_executable(SpMV.exe
+#    src/SpMV/main-SpMV.cpp
+#    src/SpMV/SpMV.cpp
+#)
+#target_include_directories(SpMV.exe PRIVATE include)
 
 find_package(OpenMP REQUIRED)
 add_executable(Copy2d_omp.exe

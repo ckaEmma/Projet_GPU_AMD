@@ -14,5 +14,10 @@ void copy2d_omp_v1_strided(float* src_matrix, float* dst_matrix, size_t M, size_
 void copy2d_omp_v2_collapse(float* src_matrix, float* dst_matrix, size_t M, size_t N);
 void copy2d_omp_v3_data(float* src_matrix, float* dst_matrix, size_t M, size_t N);
 
+//Variantes Kokkos
+void copy2d_kokkos_v1_(float* src_matrix, float* dst_matrix, size_t M, size_t N);
+void copy2d_kokkos_v2_(float* src_matrix, float* dst_matrix, size_t M, size_t N);
+void copy2d_kokkos_v3_(float* src_matrix, float* dst_matrix, size_t M, size_t N);
+
 #endif
 
