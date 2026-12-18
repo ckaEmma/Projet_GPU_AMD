@@ -32,7 +32,11 @@ On définit l'**efficience SIMT** ($\eta_{\text{SIMT}}$) comme le rapport entre 
 
 $$\eta_{\text{SIMT}} = \frac{\text{Thread-Instructions utiles}}{W \times \text{Wave-Instructions émises}} \in \left[\frac{1}{W}, 1\right]$$
 
-Dans le cas d'un embranchement où les deux sous-ensembles ont une même charge de travail ($|I_A| = |I_B| = 32$) et un coût identique, le temps de calcul du flux double et $\eta_{\text{SIMT}} = 50$ %. Dans le cas limite d'une divergence à $64$ chemins distincts, $\eta_{\text{SIMT}} = \frac{1}{64} \approx 1,56$ %.
+Dans le cas d'un embranchement où les deux sous-ensembles comptent chacun $32$ *lanes* ($|I_A| = |I_B| = 32$) et ont des coûts respectifs $c_A$ et $c_B$ quelconques, l'efficience SIMT vaut :
+
+$$\eta_{\text{SIMT}} = \frac{32\,c_A + 32\,c_B}{64\,(c_A + c_B)} = \frac{1}{2} = 50\,\%$$
+
+L'efficience vaut donc **$50\,\%$ dès que les deux sous-ensembles comptent $32$ *lanes*, quels que soient les coûts $c_A$ et $c_B$** ; seul le temps d'exécution total dépend de $c_A + c_B$. Dans le cas limite d'une divergence à $64$ chemins distincts de même coût, $\eta_{\text{SIMT}} = \frac{1}{64} \approx 1,56\,\%$.
 
 ---
 
@@ -59,6 +63,8 @@ Dans un premier temps, nous implémentons volontairement la **première approche
 | **1. Naïve (`div_poly_naive`)** | Parité de *lane* (`idx % 2 == 0`) | $4\,096 / 4\,096$ (100 %) | $4\,096$ | 50 % |
 | **2. Optimisée** | Partitionnement contigu (`idx < N / 2`) | $0 / 4\,096$ (0 %) | $0$ | 100 % |
 
+*(Note : La valeur `4 096` dans la colonne « Branches divergentes » désigne un embranchement divergent par wavefront ; ce nombre ne correspond pas au compteur matériel `SQ_INSTS_BRANCH`, qui comptabilise toutes les instructions de branchement exécutées, divergentes ou non.)*
+
 ---
 
 ## Journal de Bord (Cahier de Laboratoire)
@@ -66,5 +72,5 @@ Dans un premier temps, nous implémentons volontairement la **première approche
 * **[Phase 1 — Théorie] :** Formalisation du protocole d'audit des profilers, modélisation physique de la divergence Wave64 et calcul des prédictions quantitatives. *(Terminé)*
 * **[Phase 2 — Implémentation Mini-App 1] :** Écriture de `div_poly_naive.cpp` et factorisation de l'en-tête `include/divergenceWavefront.h` (validation numérique CPU `PASS` et chronométrage `hipEvent_t`). *(Terminé)*
 * **[Phase 3 — Profiling Cluster & Analyse ISA] :** Exécution sur MI210 (`gfx90a`) sous `rocprofv3` et `RATELProf` (`pre-release`), mise en évidence de l'*if-conversion* LLVM (`-O1` vs `-O3`) et rédaction du bilan dans le fichier de résultats dédié. *(Terminé)*
-* **[Phase 4 — Mini-App 2 (`div_asym_naive`) & Profiling] :** Implémentation de la variante asymétrique (`sinf` vs `sqrtf`), exécution sur MI210 (`46,03 µs`, `132` branches/wave) et rédaction des résultats dans `reports/`. *(Terminé)*
+* **[Phase 4 — Mini-App 2 (`div_asym_naive`) & Profiling] :** Implémentation de la variante asymétrique (`sinf` vs `sqrtf`), exécution sur MI210 (`45,89 µs`, `132` branches/wave) et rédaction des résultats dans `reports/`. *(Terminé)*
 * **[Phase 5 — Version optimisée (`div_asym_opt`) & Re-profiling] :** Implémentation du partitionnement contigu (`idx < N / 2`), re-profilage sur MI210 (`23,49 µs`, gain $\times 1,95$) et rédaction du bilan dans `reports/resultats_divergence_asym.md`. *(Terminé)*
