@@ -26,8 +26,8 @@ La méthodologie commune du groupe consiste à concevoir des mini-applications s
 Chaque membre conduit un thème de benchmark sur le dépôt commun :
 
 * **Kocouvi Klaüs Koudri** : divergence de *wavefront* (section 3.1) et retour d'expérience sur les profilers (section 4) ;
-* **Fredy Ponturat** : micro-benchmark de copie 2D en HIP (section 3.2) ;
-* **Mehdi Abdennour** : section 3.3.
+* **Fredy Ponturat** : micro-benchmark de copie 2D en HIP, profilé avec `rocprofv3` et `RATELProf` (section 3.2) ;
+* **Mehdi Abdennour** : mini-app de flou gaussien (section 3.3).
 
 Emma Chakma a quitté la formation en cours de période.
 
@@ -291,11 +291,77 @@ Cette trace permet d'observer le chevauchement temporel des intervalles `[Start,
 
 ### 3.2 Copy2D en HIP (F. Ponturat)
 
-Micro-benchmark de copie de tableau 2D implémenté en HIP, décliné en plusieurs variantes, avec des scripts d'exécution et de profilage ; ces variantes ont été profilées sur la MI210.
+**Méthode et environnement.**
 
-### 3.3 (M. Abdennour)
+Nœud hpc-mn103, ROCm 7.2.3, GPU AMD Instinct MI210 (cluster Vesta, partition mn-grant), code compilé pour gfx90a avec CMake. Chaque exécution est validée bit à bit contre une référence CPU, avec une initialisation déterministe. Pour chaque configuration : une baseline sans profileur, puis 5 répétitions profilées, avec rocprofv3 (traces des kernels, des copies et de l'API HIP, puis quatre groupes de compteurs matériels) et avec RATELProf. Tailles testées : 1024, 4096, 8192 et 16384. Tout est automatisé par des scripts (common.sh, run_copy2d.sh, common_ratelprof.sh).
 
-*À compléter.*
+**Planning prévisionnel et coût.**
+
+Ressource : partition mn-grant du cluster Vesta, 1 GPU AMD Instinct MI210 ; une heure murale vaut une heure-GPU. Chaque cas (variante, taille) comprend 14 runs avec rocprofv3 (5 baselines, 5 traces, 4 passes de compteurs) et 5 runs avec RATELProf, pour 3 variantes et 4 tailles.
+
+  ---------------------------------------- --------- --------------- --------------
+  Campagne                                 Runs      Durée estimée   Coût (h-GPU)
+
+  rocprofv3, hip_v1_baseline               56        \~9 min         0,16
+
+  rocprofv3, hip_v2_uncoalesced            56        \~14 min        0,23
+
+  rocprofv3, hip_v3_vec4                   56        \~9 min         0,16
+
+  RATELProf, 3 variantes (5 répétitions)   60        \~14 min        0,23
+
+  Marge d'aléas (+20 %)                    --        \~9 min         0,15
+
+  **Total**                                **228**   **\~56 min**    **\~0,93**
+  ---------------------------------------- --------- --------------- --------------
+
+Les durées par run sont estimées à \~10 s (v1, v3) et \~15 s (v2) avec rocprofv3, et à \~14 s avec RATELProf ; elles incluent la copie CPU de référence, les transferts et l'écriture des traces. Réalisé : environ 1 minute cumulée de commandes ratelprof profile pour 60 runs, très en dessous de l'estimation.
+
+**Analyse.**
+
+Pour caractériser le comportement de copy2d, deux campagnes complémentaires ont été exécutées sur les mêmes binaires : l'une avec rocprofv3 et l'autre avec RATELProf. Les trois variantes retenues, hip_v1_baseline (copie scalaire coalescée, blocs 16 × 16), hip_v2_uncoalesced (inversion des axes ligne et colonne) et hip_v3_vec4 (quatre float par thread via float4), couvrent quatre tailles carrées (1024², 4096², 8192² et 16384², soit de 8 Mio à 2 Gio pour src + dst).
+
+La dispersion relative (max − min) / médiane des temps noyau sous rocprofv3 valide la stabilité du protocole. À 1024², elle atteint 3,2 % à 6,9 %, ce qui reste attendu pour des noyaux de 14 à 25 µs exposés aux variations de lancement à froid. Dès 4096², elle redescend sous 1,3 %, puis entre 0,1 % et 0,7 % à 16384² : les écarts mesurés entre variantes dépassent donc nettement le bruit expérimental. Par ailleurs, pour v1 et v3, les compteurs FETCH_SIZE et WRITE_SIZE valent exactement 1,000 fois la taille d'une matrice, et TCC_MISS × 64 octets correspond lui aussi à 1,000 matrice, ce qui est cohérent avec un parcours en flux continu sans réutilisation temporelle.
+
+#### Résultats obtenus et goulots d'étranglement identifiés
+
+Les mesures révèlent deux goulots distincts : l'un interne au noyau GPU, l'autre à l'échelle de l'application complète.
+
+Au niveau du noyau, copy2d est nettement limité par la bande passante mémoire (*memory-bound*), comme le montrent la croissance des durées (figure 1) et le plateau des courbes de débit (figure 2). Pour hip_v1_baseline, la bande passante effective passe de 514 Go/s à 1024² (32 % du pic constructeur de 1,6 To/s) à 879 Go/s à 4096² (55 %), avant de saturer entre 956 et 972 Go/s dès 8192² (environ 60 % du pic). La durée médiane évolue de 16,3 µs (1024²) à 152,6 µs (4096²), 552,5 µs (8192²) et 2,25 ms (16384²).
+
+![Figure 1 – Temps d'exécution médian du noyau (rocprofv3, échelle logarithmique).](media/image1.png){width=90%}
+
+![Figure 2 – Bande passante effective du noyau (rocprofv3).](media/image2.png){width=80%}
+
+L'inversion des axes dans hip_v2_uncoalesced entraîne une chute beaucoup plus marquée que prévu. Contrairement à l'hypothèse initiale d'un effet atténué, le ralentissement par rapport à v1 s'aggrave avec la taille : ×1,54 à 1024² (25,1 µs, 334 Go/s), ×2,74 à 4096² (418,4 µs, 321 Go/s), ×4,28 à 8192² (2,36 ms, 227 Go/s) et ×7,98 à 16384² (17,91 ms, soit 120 Go/s, seulement 7,5 % du pic). Les compteurs matériels précisent l'origine de cette dégradation : FETCH_SIZE reste à 1,000 matrice et TCC_MISS ne progresse que de 0,59 % à 16384², mais WRITE_SIZE dérive fortement à grande échelle --- +1,7 % à 8192², puis +21,4 % à 16384² (figure 3), signe de transactions d'écriture fragmentées. À nombre de *wavefronts* (SQ_WAVES) identique à v1, SQ_WAVE_CYCLES est multiplié par 8,15 à 16384² (5 393 cycles moyens par *wavefront* contre 662), traduisant la congestion mémoire et l'attente des unités de calcul. Sur toutes les tailles et variantes, GRBM_GUI_ACTIVE égale GRBM_COUNT, confirmant une activité GPU continue durant la fenêtre d'exécution du noyau.
+
+![Figure 3 – Trafic mémoire normalisé (FETCH_SIZE et WRITE_SIZE rapportés à la taille d'une matrice).](media/image3.png){width=90%}
+
+À l'échelle globale, le second goulot ressort en comparant le noyau au temps mural sans profileur. À 16384², le noyau v1 ne représente que 2,25 ms sur 1 011 ms (0,22 %), et même v2 n'atteint que 1,75 %. RATELProf confirme ce déséquilibre : Max GPU Compute Time reste compris entre 0,11 % (v3) et 1,34 % (v2), contre environ 6,1 % pour les transferts H2D/D2H (près de 81 ms quelle que soit la variante). Plus de 92 % du temps applicatif est donc consommé côté hôte (allocations, initialisation déterministe, copie CPU de référence et vérification bit à bit).
+
+#### Optimisation par vectorisation (hip_v3_vec4)
+
+Le passage à des accès vectorisés 128 bits (float4) dans hip_v3_vec4 cible directement la saturation mémoire de v1. Le nombre de *wavefronts* (SQ_WAVES) est exactement divisé par quatre à chaque taille (de 262 144 à 65 536 à 4096², et de 4 194 304 à 1 048 576 à 16384²). Cette réduction allège l'ordonnancement et diminue le nombre d'instructions mémoire par octet copié : SQ_WAVE_CYCLES baisse de 26 à 34 % par rapport à v1, tandis que FETCH_SIZE, WRITE_SIZE et TCC_MISS restent à leur niveau minimal.
+
+Le gain dépasse nettement l'amélioration modeste attendue avant mesure : ×1,17 à 1024² (13,9 µs, 603 Go/s), puis ×1,45 à ×1,50 dès 4096². À 16384², v3 s'exécute en 1,49 ms et atteint 1 439 Go/s, soit près de 90 % du pic constructeur et douze fois plus vite que v2.
+
+#### Lecture croisée des deux profileurs
+
+L'utilisation conjointe de rocprofv3 et RATELProf met en évidence des rôles complémentaires. Dès 4096², la durée noyau déduite de RATELProf (App Time × Compute %) rejoint l'ordre de grandeur de rocprofv3, puis concorde à quelques pour cent près à 16384² : 2,24 ms (v1), 17,97 ms (v2) et 1,45 ms (v3), contre 2,25 ms, 17,91 ms et 1,49 ms. Aux petites tailles, l'arrondi à 0,01 % limite toutefois cette précision.
+
+En revanche, l'indicateur Kernel Coalescing de RATELProf reste figé à 1,000x sur v2 et ne signale aucune anomalie d'accès mémoire ; les compteurs de rocprofv3 sont donc indispensables pour expliquer la fragmentation des écritures. L'analyse du surcoût de RATELProf (figure 4) distingue enfin deux composantes quasi indépendantes de la variante : un coût fixe d'environ 297 ms entre le temps mural CLI et l'App Time (démarrage, post-traitement et écriture du .rprof-rep), qui fait passer le ratio total de 2,75--2,77× (1024²) à 1,60× (16384²), et un surcoût interne d'interposition croissant de +19--21 ms (1,10--1,12×) à +304--318 ms (1,30--1,31×). En pratique, RATELProf offre une vue macroscopique rapide du partage hôte / transferts / GPU, là où rocprofv3 permet d'expliquer finement le comportement interne des noyaux.
+
+![Figure 4 – Surcoût de RATELProf par rapport à l'exécution sans profileur.](media/image4.png){width=90%}
+
+### 3.3 Flou gaussien (M. Abdennour)
+
+Cette première mini-app s'inspire d'un algorithme de floutage d'image à l'aide d'une fonction gaussienne. En convoluant la matrice 2D des valeurs des pixels de l'image avec une matrice contenant des poids numériques entre 0 et 1 distribués dans le plan selon une loi gaussienne de paramètre $\sigma$ (le filtre de flou), on assigne à chaque pixel de l'image une nouvelle valeur, moyenne pondérée des pixels l'entourant dans le rayon couvert par le filtre.
+
+Ce noyau permet de mettre en avant les problématiques de localité spatiale liées aux caches L1/L2. La version naïve consiste à effectuer la convolution directement en mémoire globale. Avec un filtre de rayon $r = 15$, soit une matrice de taille $K \times K = (2r+1) \times (2r+1) = 31 \times 31$, le calcul de chaque pixel nécessite les valeurs de 961 de ses voisins depuis la mémoire globale ainsi que 961 valeurs du filtre, et ce pour chaque thread. Ces lectures entraînent une saturation massive des caches L1 et L2, ce qui amène le GPU à passer beaucoup de temps à attendre le rapatriement des données.
+
+Une première optimisation consiste à utiliser la LDS (*Local Data Share*) : les threads préchargent en commun leurs données utiles dans la LDS, puis y accèdent de manière partagée afin d'effectuer les mêmes calculs que la version naïve. On gagne alors en temps de lecture mémoire.
+
+La seconde optimisation s'attaque à la complexité algorithmique. Afin de réduire le nombre de calculs, on remplace la convolution 2D par deux convolutions 1D (verticale et horizontale), séparées par une image temporaire intermédiaire. Pour chaque pixel, on passe de $K^2$ opérations à $2K$, soit de 961 accès LDS à 62.
 
 ## 4. Analyse critique des profilers
 
