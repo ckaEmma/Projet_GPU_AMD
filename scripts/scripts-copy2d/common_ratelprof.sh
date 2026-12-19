@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 export PATH="$HOME/.local/lua51/bin:$HOME/.local/ratelprof/bin:$PATH"
 OUT_ROOT="${OUT_ROOT:-results_ratelprof}"
-REPEAT="${REPEAT:-3}"
+REPEAT="${REPEAT:-5}"
 
 log() { echo "[$(date +%H:%M:%S)] $*" >&2; }
 
