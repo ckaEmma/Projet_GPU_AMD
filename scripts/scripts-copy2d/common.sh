@@ -4,6 +4,7 @@ set -euo pipefail
 
 export PATH="$PATH:/opt/rocm/bin"
 export HIP_VISIBLE_DEVICES="${HIP_VISIBLE_DEVICES:-0}"
+export OMP_TARGET_OFFLOAD="${OMP_TARGET_OFFLOAD:-MANDATORY}"
 
 OUT_ROOT="${OUT_ROOT:-results}"
 REPEAT="${REPEAT:-5}"

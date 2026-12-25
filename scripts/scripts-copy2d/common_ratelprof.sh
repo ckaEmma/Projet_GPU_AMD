@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
+
 export PATH="$HOME/.local/lua51/bin:$HOME/.local/ratelprof/bin:$PATH"
+export OMP_TARGET_OFFLOAD="${OMP_TARGET_OFFLOAD:-MANDATORY}"
+
 OUT_ROOT="${OUT_ROOT:-results_ratelprof}"
 REPEAT="${REPEAT:-5}"
 
