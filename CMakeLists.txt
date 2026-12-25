@@ -64,7 +64,13 @@ else()
     message(STATUS "Copy2d_kokkos.exe ignoré : Kokkos non trouvé")
 endif()
 
-find_package(rocblas CONFIG QUIET HINTS /opt/rocm/lib/cmake/rocblas /opt/rocm)
+foreach(_prefix "$ENV{HOME}/.local/kokkos" "/opt/rocm")
+    if(EXISTS "${_prefix}")
+        list(APPEND CMAKE_PREFIX_PATH "${_prefix}")
+    endif()
+endforeach()
+find_package(Kokkos CONFIG QUIET)
+
 if(rocblas_FOUND)
     set_source_files_properties(src/copy2d/copy2d_rocblas.cpp PROPERTIES LANGUAGE HIP)
     add_executable(Copy2d_rocblas.exe
