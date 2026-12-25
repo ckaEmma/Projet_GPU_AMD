@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
+
 set -euo pipefail
-source "$(dirname "$0")/common_ratelprof.sh"
+
+source "$(dirname "$0")/../common_ratelprof.sh"
+
 check_ratelprof_env
 
 BIN="${BIN:-build/Copy2d_hip.exe}"
@@ -12,4 +15,5 @@ for variant in $VARIANTS; do
         profile_ratelprof_case copy2d "$variant" "${n}x${n}" "$BIN" "$n" "$n" "$variant"
     done
 done
+
 echo "Done ! Results saved in $OUT_ROOT"

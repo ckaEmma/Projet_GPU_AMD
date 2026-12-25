@@ -2,12 +2,12 @@
 
 set -euo pipefail
 
-source "$(dirname "$0")/common.sh"
+source "$(dirname "$0")/../common_rocprof.sh"
 
 check_env
 
-VARIANTS="${VARIANTS:-hip_v1_baseline hip_v2_uncoalesced hip_v3_vec4}"
-BIN="${BIN:-build/Copy2d_hip.exe}"
+VARIANTS="${VARIANTS:-rocblas}"
+BIN="${BIN:-build/Copy2d_rocblas.exe}"
 SIZES="${SIZES:-1024 4096 8192 16384}"
 
 for variant in $VARIANTS; do
