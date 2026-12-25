@@ -38,7 +38,6 @@ target_include_directories(Conv2d.exe PRIVATE include)
 
 set_source_files_properties(src/SpMV/SpMV.cpp PROPERTIES LANGUAGE HIP)
 
-#find_package(OpenMP REQUIRED)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     add_executable(Copy2d_omp.exe 
         src/copy2d/copy2d_omp.cpp 
@@ -46,8 +45,35 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     )
     target_include_directories(Copy2d_omp.exe PRIVATE include)
     target_compile_definitions(Copy2d_omp.exe PRIVATE USE_OMP)
-    target_compile_options(Copy2d_omp.exe PRIVATE -fopenmp --offload-arch=${GPU_ARCH})
-    target_link_options(Copy2d_omp.exe PRIVATE -fopenmp --offload-arch=${GPU_ARCH})
+    target_compile_options(Copy2d_omp.exe PRIVATE -fopenmp --offload-arch=${CMAKE_HIP_ARCHITECTURES})
+    target_link_options(Copy2d_omp.exe PRIVATE -fopenmp --offload-arch=${CMAKE_HIP_ARCHITECTURES})
 else()
     message(WARNING "Copy2d_omp.exe ignoré : amdclang++ introuvable (compilateur : ${CMAKE_CXX_COMPILER})")
+endif()
+
+find_package(Kokkos CONFIG QUIET HINTS "$ENV{HOME}/.local/kokkos" /opt/rocm)
+if(Kokkos_FOUND)
+    add_executable(Copy2d_kokkos.exe
+        src/copy2d/main-copy2d.cpp
+        src/copy2d/copy2d_kokkos.cpp
+    )
+    target_include_directories(Copy2d_kokkos.exe PRIVATE include)
+    target_compile_definitions(Copy2d_kokkos.exe PRIVATE USE_KOKKOS)
+    target_link_libraries(Copy2d_kokkos.exe PRIVATE Kokkos::kokkos)
+else()
+    message(STATUS "Copy2d_kokkos.exe ignoré : Kokkos non trouvé")
+endif()
+
+find_package(rocblas CONFIG QUIET HINTS /opt/rocm/lib/cmake/rocblas /opt/rocm)
+if(rocblas_FOUND)
+    set_source_files_properties(src/copy2d/copy2d_rocblas.cpp PROPERTIES LANGUAGE HIP)
+    add_executable(Copy2d_rocblas.exe
+        src/copy2d/main-copy2d.cpp
+        src/copy2d/copy2d_rocblas.cpp
+    )
+    target_include_directories(Copy2d_rocblas.exe PRIVATE include)
+    target_compile_definitions(Copy2d_rocblas.exe PRIVATE USE_ROCBLAS)
+    target_link_libraries(Copy2d_rocblas.exe PRIVATE roc::rocblas)
+else()
+    message(STATUS "Copy2d_rocblas.exe ignoré : rocBLAS non trouvé")
 endif()
