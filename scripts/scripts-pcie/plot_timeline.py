@@ -14,8 +14,8 @@ def load_events(folder):
         k_rows = list(csv.DictReader(open(kf)))
         if len(k_rows) >= 16:
             k_last = k_rows[-16:]
-            t_min = min(int(r['Start_Timestamp']) for r in k_last) - 500000
-            t_max = max(int(r['End_Timestamp']) for r in k_last) + 500000
+            t_min = min(int(r['Start_Timestamp']) for r in k_last) - 200000
+            t_max = max(int(r['End_Timestamp']) for r in k_last) + 250000
             for r in m_rows:
                 s, e = int(r['Start_Timestamp']), int(r['End_Timestamp'])
                 if t_min <= s <= t_max:
