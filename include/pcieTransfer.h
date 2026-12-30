@@ -54,6 +54,11 @@ inline bool verifyCPU(const float* h_in, const float* h_out, int N, int iters)
 template <typename Func>
 float measureTotalMs(int nWarmup, int nRuns, Func&& op)
 {
+    if (nRuns <= 0)
+    {
+        std::cerr << "Erreur : nRuns doit etre strictement positif." << std::endl;
+        std::exit(EXIT_FAILURE);
+    }   
     hipEvent_t start, stop;
     HIP_CHECK(hipEventCreate(&start));
     HIP_CHECK(hipEventCreate(&stop));

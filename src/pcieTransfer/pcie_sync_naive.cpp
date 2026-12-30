@@ -2,14 +2,21 @@
 
 int main(int argc, char** argv)
 {
-    const int N = 16777216; // 64 Mo
-    const int M = 16;       // 16 tronçons de 4 Mo
-    const int nChunk = N / M;
-    const size_t bytes = N * sizeof(float);
-    const size_t chunkBytes = nChunk * sizeof(float);
+    constexpr int N = 16777216; // 64 Mo
+    constexpr int M = 16;       // 16 tronçons de 4 Mo
+    static_assert(N % M == 0, "N doit être divisible par M");
+    constexpr int nChunk = N / M;
+    constexpr size_t bytes = static_cast<size_t>(N) * sizeof(float);
+    constexpr size_t chunkBytes = static_cast<size_t>(nChunk) * sizeof(float);
 
     int nRuns = (argc > 1) ? std::atoi(argv[1]) : 50;
+    if (nRuns <= 0)
+    {
+        std::cerr << "Usage : " << argv[0] << " [nRuns > 0] [iters]" << std::endl;
+        return EXIT_FAILURE;
+    }
     int singleIters = (argc > 2) ? std::atoi(argv[2]) : -1;
+
 
     std::vector<float> h_in(N);
     std::vector<float> h_out(N, 0.0f);
