@@ -14,15 +14,16 @@ def load_events(folder):
         k_rows = list(csv.DictReader(open(kf)))
         if len(k_rows) >= 16:
             k_last = k_rows[-16:]
-            t_min = min(int(r['Start_Timestamp']) for r in k_last) - 200000
-            t_max = max(int(r['End_Timestamp']) for r in k_last) + 250000
-            for r in m_rows:
-                s, e = int(r['Start_Timestamp']), int(r['End_Timestamp'])
-                if t_min <= s <= t_max:
-                    kind = 'H2D' if 'HOST_TO_DEVICE' in r['Direction'] else 'D2H'
-                    events.append((int(r['Stream_Id']), s, e, kind))
+            target_copy_cids = set()
             for r in k_last:
+                cid = int(r['Correlation_Id'])
+                target_copy_cids.add(cid - 1)
+                target_copy_cids.add(cid + 1)
                 events.append((int(r['Stream_Id']), int(r['Start_Timestamp']), int(r['End_Timestamp']), 'Kernel'))
+            for r in m_rows:
+                if int(r['Correlation_Id']) in target_copy_cids:
+                    kind = 'H2D' if 'HOST_TO_DEVICE' in r['Direction'] else 'D2H'
+                    events.append((int(r['Stream_Id']), int(r['Start_Timestamp']), int(r['End_Timestamp']), kind))
             break
     t0 = min(e[1] for e in events)
     return [(st, (s - t0)/1e6, (e - s)/1e6, k) for st, s, e, k in events]
@@ -51,4 +52,4 @@ ax1.legend(handles, ['Copie H2D', 'Calcul Kernel', 'Copie D2H'], loc='upper righ
 plt.tight_layout()
 plt.savefig('reports/figures/fig_pcie_timeline.png', dpi=200)
 plt.close()
-print("Chronologie generee avec succes !")
+print("Chronologie exacte par Correlation_Id generee avec succes !")
